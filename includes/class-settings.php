@@ -32,6 +32,14 @@ class Settings {
 	private $cache = null;
 
 	/**
+	 * Set while the plugin writes the option itself, so the Settings API sanitize callback (which expects the
+	 * shape of the settings form) passes the already clean values through untouched.
+	 *
+	 * @var bool
+	 */
+	private static $internal_write = false;
+
+	/**
 	 * Default values.
 	 *
 	 * Keep this free of translation calls: it runs before "init".
@@ -141,8 +149,38 @@ class Settings {
 			$stored = array();
 		}
 
-		update_option( self::OPTION, array_merge( $stored, $values ) );
+		self::$internal_write = true;
+
+		try {
+			update_option( self::OPTION, array_merge( $stored, $values ) );
+		} finally {
+			self::$internal_write = false;
+		}
+
 		$this->cache = null;
+	}
+
+	/**
+	 * Re-encrypt a token stored in the older format with the current authenticated cipher.
+	 */
+	public function maybe_upgrade_token() {
+		$stored = (string) $this->get( 'api_token' );
+
+		if ( '' === $stored || $this->token_from_constant() || ! Secrets::needs_upgrade( $stored ) ) {
+			return;
+		}
+
+		$plain = Secrets::decrypt( $stored );
+
+		if ( '' === $plain ) {
+			return;
+		}
+
+		$upgraded = Secrets::encrypt( $plain );
+
+		if ( $upgraded !== $plain ) {
+			$this->update( array( 'api_token' => $upgraded ) );
+		}
 	}
 
 	/**
@@ -151,10 +189,16 @@ class Settings {
 	public function install_defaults() {
 		$stored = get_option( self::OPTION, null );
 
-		if ( ! is_array( $stored ) ) {
-			add_option( self::OPTION, self::defaults() );
-		} else {
-			update_option( self::OPTION, array_merge( self::defaults(), $stored ) );
+		self::$internal_write = true;
+
+		try {
+			if ( ! is_array( $stored ) ) {
+				add_option( self::OPTION, self::defaults() );
+			} else {
+				update_option( self::OPTION, array_merge( self::defaults(), $stored ) );
+			}
+		} finally {
+			self::$internal_write = false;
 		}
 
 		$this->cache = null;
@@ -371,6 +415,10 @@ class Settings {
 	 * @return array
 	 */
 	public function sanitize( $input ) {
+		if ( self::$internal_write ) {
+			return is_array( $input ) ? $input : $this->all();
+		}
+
 		$current  = $this->all();
 		$defaults = self::defaults();
 		$choices  = self::choices();
@@ -378,15 +426,19 @@ class Settings {
 		$clean    = $current;
 
 		// Connection: a blank token keeps the existing one; the constant always wins.
-		if ( ! $this->token_from_constant() && isset( $input['api_token'] ) ) {
+		if ( ! $this->token_from_constant() && isset( $input['api_token'] ) && is_string( $input['api_token'] ) ) {
 			$token = trim( sanitize_text_field( $input['api_token'] ) );
 
-			if ( '' !== $token ) {
+			// WordPress can run this callback twice for one save (when the option does not exist yet), so an
+			// already encrypted value is kept as is instead of being encrypted again.
+			if ( '' !== $token && Secrets::is_encrypted( $token ) ) {
+				$clean['api_token'] = $token;
+			} elseif ( '' !== $token ) {
 				$clean['api_token'] = Secrets::encrypt( $token );
 			}
 		}
 
-		if ( ! $this->zone_from_constant() && isset( $input['zone'] ) ) {
+		if ( ! $this->zone_from_constant() && isset( $input['zone'] ) && is_string( $input['zone'] ) ) {
 			$zone = sanitize_text_field( $input['zone'] );
 
 			if ( '' === $zone ) {

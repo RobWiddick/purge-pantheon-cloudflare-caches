@@ -1038,7 +1038,8 @@ class URL_Collector {
 				continue;
 			}
 
-			$url = esc_url_raw( trim( $url ) );
+			// Some core link functions (feed links with plain permalinks) return HTML-escaped ampersands.
+			$url = esc_url_raw( str_replace( '&amp;', '&', trim( $url ) ) );
 
 			if ( '' === $url || ! preg_match( '#^https?://#i', $url ) ) {
 				continue;
