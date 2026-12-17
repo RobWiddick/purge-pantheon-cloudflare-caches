@@ -3,7 +3,7 @@ Contributors: robwiddick
 Tags: cloudflare, cache, purge, cdn, pantheon
 Requires at least: 6.7
 Tested up to: 7.2
-Stable tag: 2.0.2
+Stable tag: 2.0.3
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,9 @@ Your API token (encrypted), the selected zone, the settings, a log of recent pur
 
 == Changelog ==
 
+= 2.0.3 =
+* Fixed: on a fresh install, the first save of the connection settings kept the token but dropped the selected zone, so the plugin still showed "not connected" until the settings were saved a second time.
+
 = 2.0.2 =
 * Fixed: "Test connection", "Disconnect" and the legacy config import ran the stored settings back through the settings form sanitizer, which could re-encrypt the saved token (breaking purges until it was re-entered), leave the old token in the database after disconnecting, and skip saving the imported zone.
 * Security: the stored API token now uses authenticated encryption (libsodium secretbox). Tokens saved by 2.0.x are upgraded automatically.
@@ -147,6 +150,9 @@ Your API token (encrypted), the selected zone, the settings, a log of recent pur
 * Initial MU plugin: purge everything on post save.
 
 == Upgrade Notice ==
+
+= 2.0.3 =
+Fixes the zone not being saved the first time you connect to Cloudflare.
 
 = 2.0.2 =
 Fixes a bug that could corrupt the saved Cloudflare token after using "Test connection", and hardens token storage. Recommended for all users.

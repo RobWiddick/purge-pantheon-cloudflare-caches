@@ -134,7 +134,9 @@ class Admin {
 			array(
 				'type'              => 'array',
 				'sanitize_callback' => array( $this->settings, 'sanitize' ),
-				'default'           => Settings::defaults(),
+				// No 'default' here on purpose. With a registered default, update_option() treats a stored value
+				// that equals the default (a fresh install) as missing and calls add_option(), which runs the
+				// sanitize callback a second time. Defaults are merged in Settings::all() instead.
 			)
 		);
 
