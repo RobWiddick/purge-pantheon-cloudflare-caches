@@ -137,6 +137,8 @@ class Admin {
 				'default'           => Settings::defaults(),
 			)
 		);
+
+		$this->settings->maybe_upgrade_token();
 	}
 
 	/**
@@ -371,14 +373,22 @@ class Admin {
 	 * @return string
 	 */
 	private function current_url() {
-		if ( empty( $_SERVER['HTTP_HOST'] ) || empty( $_SERVER['REQUEST_URI'] ) ) {
+		if ( empty( $_SERVER['REQUEST_URI'] ) ) {
 			return '';
 		}
 
-		$host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
-		$uri  = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+		// Build the URL from the configured home URL rather than the Host request header, which the client controls.
+		$home = wp_parse_url( home_url() );
 
-		return esc_url_raw( ( is_ssl() ? 'https://' : 'http://' ) . $host . $uri );
+		if ( empty( $home['host'] ) ) {
+			return '';
+		}
+
+		$uri    = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+		$scheme = is_ssl() ? 'https' : ( isset( $home['scheme'] ) ? $home['scheme'] : 'http' );
+		$port   = isset( $home['port'] ) ? ':' . (int) $home['port'] : '';
+
+		return esc_url_raw( $scheme . '://' . $home['host'] . $port . '/' . ltrim( $uri, '/' ) );
 	}
 
 	/**

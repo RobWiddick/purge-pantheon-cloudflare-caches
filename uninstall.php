@@ -26,7 +26,13 @@ function cpcf_uninstall_site() {
 	global $wpdb;
 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup of transients on uninstall.
-	$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_cpcf\\_notice\\_%' OR option_name LIKE '\\_transient\\_timeout\\_cpcf\\_notice\\_%'" );
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+			$wpdb->esc_like( '_transient_cpcf_notice_' ) . '%',
+			$wpdb->esc_like( '_transient_timeout_cpcf_notice_' ) . '%'
+		)
+	);
 }
 
 if ( is_multisite() ) {

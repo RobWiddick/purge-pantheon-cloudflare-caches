@@ -100,9 +100,54 @@ class Cloudflare_API {
 		$response = $this->request( 'GET', 'user/tokens/verify' );
 
 		if ( is_wp_error( $response ) ) {
-			return $response;
+			// Account-owned API tokens are not known to the user endpoint and must be verified against
+			// accounts/{account_id}/tokens/verify. The account ID is not known yet, so read it from a zone the
+			// token can see. This also confirms the token works.
+			$account_result = $this->verify_account_token();
+
+			return null === $account_result ? $response : $account_result;
 		}
 
+		return $this->check_token_status( $response );
+	}
+
+	/**
+	 * Verify an account-owned token.
+	 *
+	 * @return array|\WP_Error|null Token details, an error, or null when the token cannot read any zone.
+	 */
+	private function verify_account_token() {
+		$zones = $this->request(
+			'GET',
+			'zones',
+			null,
+			array(
+				'page'     => 1,
+				'per_page' => 1,
+			)
+		);
+
+		if ( is_wp_error( $zones ) || empty( $zones['result'][0]['account']['id'] ) ) {
+			return null;
+		}
+
+		$account_id = sanitize_text_field( $zones['result'][0]['account']['id'] );
+		$response   = $this->request( 'GET', 'accounts/' . rawurlencode( $account_id ) . '/tokens/verify' );
+
+		if ( is_wp_error( $response ) ) {
+			return null;
+		}
+
+		return $this->check_token_status( $response );
+	}
+
+	/**
+	 * Turn a token verification response into token details or an error when the token is not active.
+	 *
+	 * @param array $response Decoded verification response.
+	 * @return array|\WP_Error
+	 */
+	private function check_token_status( array $response ) {
 		$status = isset( $response['result']['status'] ) ? (string) $response['result']['status'] : '';
 
 		if ( 'active' !== $status ) {
@@ -330,8 +375,9 @@ class Cloudflare_API {
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$data = is_array( $data ) ? $data : null;
 
-		if ( 429 === $code ) {
+		if ( 429 === $code || self::has_error_code( $data, 1134 ) ) {
 			$retry_after = (int) wp_remote_retrieve_header( $response, 'retry-after' );
 
 			return new \WP_Error(
@@ -379,5 +425,26 @@ class Cloudflare_API {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Whether a decoded response contains a given Cloudflare error code.
+	 *
+	 * @param array|null $data Decoded response.
+	 * @param int        $code Cloudflare error code (1134 means the purge rate limit was reached).
+	 * @return bool
+	 */
+	private static function has_error_code( $data, $code ) {
+		if ( empty( $data['errors'] ) || ! is_array( $data['errors'] ) ) {
+			return false;
+		}
+
+		foreach ( $data['errors'] as $error ) {
+			if ( is_array( $error ) && isset( $error['code'] ) && (int) $code === (int) $error['code'] ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 }

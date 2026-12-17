@@ -2,8 +2,8 @@
 Contributors: robwiddick
 Tags: cloudflare, cache, purge, cdn, pantheon
 Requires at least: 6.7
-Tested up to: 7.1
-Stable tag: 2.0.1
+Tested up to: 7.2
+Stable tag: 2.0.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -119,6 +119,16 @@ Your API token (encrypted), the selected zone, the settings, a log of recent pur
 
 == Changelog ==
 
+= 2.0.2 =
+* Fixed: "Test connection", "Disconnect" and the legacy config import ran the stored settings back through the settings form sanitizer, which could re-encrypt the saved token (breaking purges until it was re-entered), leave the old token in the database after disconnecting, and skip saving the imported zone.
+* Security: the stored API token now uses authenticated encryption (libsodium secretbox). Tokens saved by 2.0.x are upgraded automatically.
+* Security: the admin bar "Purge this URL" link is built from the site URL instead of the request's Host header.
+* Cloudflare: account-owned API tokens now verify correctly (they are checked against the account token endpoint).
+* Cloudflare: error 1134 is treated as a rate limit and retried, like HTTP 429.
+* Fixed: feed URLs on sites with plain permalinks were purged with an HTML-escaped "&amp;".
+* Uninstall cleanup uses a prepared query.
+* Tested with WordPress 7.2.
+
 = 2.0.1 =
 * Licensed under GPLv2 or later (previously MIT).
 * Requires WordPress 6.7 and PHP 8.1.
@@ -137,6 +147,9 @@ Your API token (encrypted), the selected zone, the settings, a log of recent pur
 * Initial MU plugin: purge everything on post save.
 
 == Upgrade Notice ==
+
+= 2.0.2 =
+Fixes a bug that could corrupt the saved Cloudflare token after using "Test connection", and hardens token storage. Recommended for all users.
 
 = 2.0.1 =
 Replaces the 1.x MU plugin. Remove mu-clear-cloudflare-cache.php from mu-plugins, then connect to Cloudflare under Settings → Purge Caches.
