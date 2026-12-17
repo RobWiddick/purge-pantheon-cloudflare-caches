@@ -450,6 +450,13 @@ class Settings {
 			} else {
 				add_settings_error( self::OPTION, 'cpcf_zone', __( 'The selected zone is not valid. Please verify your token and choose a zone again.', 'purge-pantheon-cloudflare-caches' ) );
 			}
+		} elseif ( ! $this->zone_from_constant() && isset( $input['zone_id'] ) && is_string( $input['zone_id'] ) ) {
+			// Already sanitized values (WordPress can run this callback twice for one save) carry zone_id/zone_name
+			// instead of the form's "zone" field. Keep them rather than falling back to the previously stored zone.
+			if ( '' === $input['zone_id'] || preg_match( '/^[a-f0-9]{32}$/', $input['zone_id'] ) ) {
+				$clean['zone_id']   = $input['zone_id'];
+				$clean['zone_name'] = isset( $input['zone_name'] ) && is_string( $input['zone_name'] ) ? sanitize_text_field( $input['zone_name'] ) : '';
+			}
 		}
 
 		// Booleans: checkboxes that are absent from the submission are false.
